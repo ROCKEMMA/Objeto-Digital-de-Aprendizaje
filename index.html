@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IA – Uso Responsable</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-light: #b7e4b0;
+    --green-mid:   #8dd08a;
+    --green-border:#5ab055;
+    --blue-light:  #a8d4f5;
+    --blue-border: #5a9fd4;
+    --yellow-bg:   #fde98a;
+    --yellow-border:#d4b800;
+    --panel-bg:    #f7f7f7;
+    --border:      #ccc;
+    --shadow:      0 4px 16px rgba(0,0,0,.10);
+    --radius:      16px;
+    --heart-broken:#e0304a;
+    --heart-full:  #e55a6a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: #eef3f8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    width: 100%;
+    max-width: 1100px;
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow);
+  }
+  .topbar .badge {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1rem;
+    background: #e8eef5;
+    border: 2px solid var(--blue-border);
+    border-radius: 8px;
+    padding: 4px 14px;
+    color: #2a5a8a;
+    letter-spacing: 1px;
+  }
+  .topbar .right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hearts {
+    display: flex;
+    gap: 4px;
+    font-size: 1.4rem;
+  }
+  .heart { transition: transform .2s; }
+  .heart.broken { filter: grayscale(.6) brightness(.8); transform: scale(.85); }
+  .points {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.1rem;
+    color: #444;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    width: 100%;
+    max-width: 1100px;
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: grid;
+    grid-template-columns: 110px 1fr 280px;
+    gap: 0;
+    min-height: 620px;
+    overflow: hidden;
+  }
+
+  /* ── LEFT COLUMN: blue draggable cards ── */
+  .sidebar {
+    background: #f0f6fc;
+    border-right: 2px solid var(--border);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .blue-card {
+    width: 72px;
+    height: 64px;
+    background: var(--blue-light);
+    border: 2.5px solid var(--blue-border);
+    border-radius: 14px;
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .72rem;
+    font-weight: 700;
+    color: #1a4a7a;
+    text-align: center;
+    padding: 4px;
+    user-select: none;
+    transition: transform .15s, box-shadow .15s, opacity .2s;
+    box-shadow: 0 3px 8px rgba(90,159,212,.2);
+    position: relative;
+  }
+  .blue-card:active { cursor: grabbing; transform: scale(1.07); }
+  .blue-card.dragging { opacity: .45; }
+  .blue-card.placed {
+    opacity: .35;
+    cursor: not-allowed;
+    filter: grayscale(.5);
+    pointer-events: none;
+  }
+  .blue-card.blue-active {
+    background: #5a9fd4;
+    border-color: #1a4a7a;
+    box-shadow: 0 0 0 3px #a8d4f5, 0 4px 14px rgba(26,74,122,.25);
+  }
+  .blue-card.blue-active .card-label { color: #fff; }
+  .blue-card .card-label {
+    font-size: .65rem;
+    color: #2a6aaa;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  /* Number badge on blue cards — hidden visually, data-num kept for logic */
+  .blue-num {
+    display: none;
+  }
+
+  /* Return animation for wrong drop */
+  @keyframes shake-return {
+    0%   { transform: translateX(0) scale(1); }
+    20%  { transform: translateX(-8px) scale(1.05); }
+    40%  { transform: translateX(8px) scale(1.05); }
+    60%  { transform: translateX(-5px); }
+    80%  { transform: translateX(5px); }
+    100% { transform: translateX(0) scale(1); }
+  }
+  .blue-card.wrong-shake {
+    animation: shake-return .45s ease;
+    border-color: #c0392b !important;
+    background: #fadbd8 !important;
+  }
+
+  /* Correct flash on green node */
+  @keyframes correct-flash {
+    0%   { box-shadow: 0 0 0 0 rgba(39,174,96,0); }
+    40%  { box-shadow: 0 0 0 8px rgba(39,174,96,.5); }
+    100% { box-shadow: 0 0 0 3px #81c784, 0 4px 14px rgba(46,125,50,.2); }
+  }
+  .green-node.correct-flash {
+    animation: correct-flash .5s ease forwards;
+  }
+
+  /* ── CENTER: diagram ── */
+  .diagram-area {
+    padding: 20px 10px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    position: relative;
+  }
+  .diagram-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.25rem;
+    color: #222;
+    margin-bottom: 18px;
+    letter-spacing: .5px;
+    align-self: flex-start;
+    padding-left: 30px;
+  }
+
+  /* Diagram grid */
+  .diagram-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto auto auto;
+    gap: 0;
+    width: 100%;
+    max-width: 420px;
+    position: relative;
+  }
+
+  /* Green nodes */
+  .green-node {
+    width: 110px;
+    height: 90px;
+    background: var(--green-light);
+    border: 2.5px solid var(--green-border);
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: background .2s, box-shadow .2s, transform .15s;
+    box-shadow: 0 3px 10px rgba(90,176,85,.15);
+    user-select: none;
+    padding: 6px;
+    text-align: center;
+  }
+  .green-node:hover {
+    background: var(--green-mid);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(90,176,85,.28);
+  }
+  .green-node.active {
+    background: var(--green-mid);
+    border-color: #2e7d32;
+    box-shadow: 0 0 0 3px #81c784, 0 4px 14px rgba(46,125,50,.2);
+  }
+  .green-node.drop-target {
+    border-color: #1565c0;
+    box-shadow: 0 0 0 3px #90caf9;
+    background: #c8e6fa;
+  }
+  .green-node .node-keyword {
+    font-family: 'Fredoka One', cursive;
+    font-size: .85rem;
+    color: #1b5e20;
+    pointer-events: none;
+  }
+  .green-node .node-drop-label {
+    font-size: .6rem;
+    color: #555;
+    margin-top: 3px;
+    pointer-events: none;
+    min-height: 14px;
+  }
+  .green-node .node-slot {
+    margin-top: 4px;
+    min-width: 70px;
+    min-height: 22px;
+    border: 1.5px dashed #5ab055;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .6rem;
+    color: #888;
+    pointer-events: none;
+    background: rgba(255,255,255,.4);
+    transition: background .2s;
+  }
+  .green-node .node-slot.filled {
+    background: #fff;
+    border-color: #5a9fd4;
+    color: #1a4a7a;
+    font-weight: 700;
+    font-size: .65rem;
+  }
+
+  /* Number badge on green nodes */
+  .node-number {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    width: 22px;
+    height: 22px;
+    background: #2e7d32;
+    color: #fff;
+    font-family: 'Fredoka One', cursive;
+    font-size: .75rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.18);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Arrows using SVG overlay */
+  .arrows-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .arrows-svg line, .arrows-svg path {
+    stroke: #555;
+    stroke-width: 2;
+    marker-end: url(#arrowhead);
+    fill: none;
+  }
+
+  /* Diagram layout helpers */
+  .row {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+    position: relative;
+  }
+  .row.gap { gap: 60px; }
+  .v-connector { width: 2px; height: 28px; background: #666; margin: 0 auto; }
+  .v-connector-short { width: 2px; height: 16px; background: #666; margin: 0 auto; }
+
+  /* ── RIGHT PANEL: documentation ── */
+  .doc-panel {
+    background: var(--yellow-bg);
+    border-left: 2px solid var(--border);
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .doc-panel h3 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1rem;
+    color: #5a4200;
+    border-bottom: 1.5px solid #c8a000;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .doc-content {
+    font-size: .82rem;
+    color: #444;
+    line-height: 1.6;
+    flex: 1;
+    overflow-y: auto;
+    transition: opacity .3s;
+    scrollbar-width: thin;
+    scrollbar-color: #d4b800 transparent;
+  }
+  .doc-content::-webkit-scrollbar { width: 5px; }
+  .doc-content::-webkit-scrollbar-thumb { background: #d4b800; border-radius: 4px; }
+  .doc-content::-webkit-scrollbar-track { background: transparent; }
+  .doc-content.updating { opacity: 0; }
+  .doc-node-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.1rem;
+    color: #2e7d32;
+    margin-bottom: 6px;
+  }
+
+  /* Feedback toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #2e7d32;
+    color: #fff;
+    font-weight: 700;
+    font-size: .9rem;
+    padding: 10px 28px;
+    border-radius: 40px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.18);
+    transition: transform .3s ease;
+    pointer-events: none;
+    z-index: 9999;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Drag ghost */
+  #drag-ghost {
+    position: fixed;
+    pointer-events: none;
+    z-index: 10000;
+    opacity: .85;
+    display: none;
+    width: 72px;
+    height: 64px;
+    background: var(--blue-light);
+    border: 2.5px solid var(--blue-border);
+    border-radius: 14px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: .65rem;
+    font-weight: 700;
+    color: #1a4a7a;
+    text-align: center;
+    padding: 4px;
+    box-shadow: 0 6px 20px rgba(90,159,212,.4);
+  }
+</style>
+</head>
+<body>
+
+<!-- Drag ghost -->
+<div id="drag-ghost"></div>
+<div class="toast" id="toast"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="badge">IA</div>
+  <div class="right">
+    <div class="hearts" id="hearts">
+      <span class="heart">❤️</span>
+      <span class="heart">❤️</span>
+      <span class="heart">❤️</span>
+      <span class="heart">❤️</span>
+      <span class="heart">❤️</span>
+    </div>
+    <div class="points">Puntos <span id="score" style="transition: color .3s, transform .3s; display:inline-block;">100</span></div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR: blue draggable cards -->
+  <div class="sidebar" id="sidebar">
+    <!-- Generated by JS -->
+  </div>
+
+  <!-- DIAGRAM AREA -->
+  <div class="diagram-area">
+    <div class="diagram-title">Diagrama del uso responsable de la IA</div>
+
+    <div style="position:relative; width:100%; max-width:460px;">
+      <svg class="arrows-svg" id="arrows-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#555"/>
+          </marker>
+        </defs>
+      </svg>
+
+      <!-- ROW 1: Node 1 (center top) -->
+      <div class="row" style="margin-bottom:0; padding-top:10px;">
+        <div class="green-node" id="node-1" data-key="inicio" onclick="showDoc('inicio')">
+          <span class="node-number">1</span>
+          <span class="node-keyword">Inicio</span>
+          <div class="node-slot" id="slot-1">arrastrar aquí</div>
+        </div>
+      </div>
+
+      <!-- connector down from node1 -->
+      <div style="display:flex; justify-content:space-between; padding:0 70px;">
+        <div class="v-connector"></div>
+        <div class="v-connector"></div>
+      </div>
+
+      <!-- ROW 2: Node 2 (left) + Node 3 (right) -->
+      <div class="row gap" style="margin-bottom:0;">
+        <div class="green-node" id="node-2" data-key="identificar" onclick="showDoc('identificar')">
+          <span class="node-number">2</span>
+          <span class="node-keyword">Identificar</span>
+          <div class="node-slot" id="slot-2">arrastrar aquí</div>
+        </div>
+        <div class="green-node" id="node-3" data-key="evaluar" onclick="showDoc('evaluar')">
+          <span class="node-number">3</span>
+          <span class="node-keyword">Evaluar</span>
+          <div class="node-slot" id="slot-3">arrastrar aquí</div>
+        </div>
+      </div>
+
+      <!-- connectors into node4 -->
+      <div style="display:flex; justify-content:center;">
+        <div class="v-connector"></div>
+      </div>
+
+      <!-- ROW 3: Node 4 (center) -->
+      <div class="row" style="margin-bottom:0;">
+        <div class="green-node" id="node-4" data-key="decidir" onclick="showDoc('decidir')">
+          <span class="node-number">4</span>
+          <span class="node-keyword">Decidir</span>
+          <div class="node-slot" id="slot-4">arrastrar aquí</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-start; padding-left:90px;">
+        <div class="v-connector"></div>
+      </div>
+
+      <!-- ROW 4: Node 5 (left) + Node 6 (right) -->
+      <div class="row gap" style="margin-bottom:0;">
+        <div class="green-node" id="node-5" data-key="implementar" onclick="showDoc('implementar')">
+          <span class="node-number">5</span>
+          <span class="node-keyword">Implementar</span>
+          <div class="node-slot" id="slot-5">arrastrar aquí</div>
+        </div>
+        <div class="green-node" id="node-6" data-key="monitorear" onclick="showDoc('monitorear')">
+          <span class="node-number">6</span>
+          <span class="node-keyword">Monitorear</span>
+          <div class="node-slot" id="slot-6">arrastrar aquí</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:center;">
+        <div class="v-connector"></div>
+      </div>
+
+      <!-- ROW 5: Node 7 (center bottom) -->
+      <div class="row" style="padding-bottom:10px;">
+        <div class="green-node" id="node-7" data-key="retroalimentar" onclick="showDoc('retroalimentar')">
+          <span class="node-number">7</span>
+          <span class="node-keyword">Retroalimentar</span>
+          <div class="node-slot" id="slot-7">arrastrar aquí</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Documentation panel -->
+  <div class="doc-panel">
+    <h3>Documentación</h3>
+    <div class="doc-content" id="doc-content"></div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────
+const nodeData = {
+  inicio: {
+    title: "🟢 Inicio",
+    text: "El punto de partida para cualquier proyecto de IA. Aquí se define el propósito del sistema, los objetivos y el alcance del proyecto, garantizando que el uso de la IA esté alineado con valores éticos desde el comienzo."
+  },
+  identificar: {
+    title: "🔍 Identificar",
+    text: "Se identifican los posibles riesgos, sesgos y grupos de personas que podrían verse afectados por el sistema de IA. Es fundamental mapear los impactos positivos y negativos antes de avanzar."
+  },
+  evaluar: {
+    title: "⚖️ Evaluar",
+    text: "Se realiza una evaluación ética y técnica del sistema. Se analiza si el uso de la IA es proporcional, necesario y si respeta los derechos fundamentales de las personas involucradas."
+  },
+  decidir: {
+    title: "✅ Decidir",
+    text: "Con base en la identificación y evaluación, se toma la decisión de continuar, modificar o cancelar el proyecto. Esta etapa requiere transparencia y participación de múltiples partes interesadas."
+  },
+  implementar: {
+    title: "🛠️ Implementar",
+    text: "Se despliega el sistema de IA siguiendo las mejores prácticas técnicas y éticas: datos de calidad, documentación clara, controles de acceso y mecanismos de explicabilidad."
+  },
+  monitorear: {
+    title: "📊 Monitorear",
+    text: "El sistema en producción se supervisa continuamente para detectar desviaciones, errores o comportamientos inesperados. Se establecen alertas y métricas clave de desempeño responsable."
+  },
+  retroalimentar: {
+    title: "🔄 Retroalimentar",
+    text: "Los hallazgos del monitoreo alimentan el ciclo de mejora continua. Se actualizan modelos, políticas y procedimientos para garantizar que el sistema de IA mejore con el tiempo de forma responsable."
+  }
+};
+
+const blueCards = [
+  {
+    id: "card-1",
+    num: 1,
+    label: "Analizar\nel problema",
+    key: "analizar",
+    title: "🔎 1. Analizar el Problema",
+    text: `
+      <p><strong>Objetivo:</strong> Comprender claramente qué se quiere resolver.</p>
+      <p style="margin-top:7px"><strong>¿Por qué es importante?</strong><br>
+      Si el problema no está bien definido, la IA generará respuestas incorrectas o poco útiles.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="margin-bottom:4px; font-weight:700; font-size:.78rem;">Ejemplo:</p>
+        <p style="color:#c0392b; font-size:.78rem;">❌ "Hazme una tarea."</p>
+        <p style="color:#27ae60; font-size:.78rem; margin-top:3px;">✅ "Genera un resumen sobre energías renovables para nivel secundaria."</p>
+      </div>
+    `
+  },
+  {
+    id: "card-2",
+    num: 2,
+    label: "Frag-\nmentar",
+    key: "fragmentar",
+    title: "✂️ 2. Fragmentar",
+    text: `
+      <p><strong>Objetivo:</strong> Dividir el problema en partes pequeñas.</p>
+      <p style="margin-top:7px"><strong>¿Por qué es importante?</strong><br>
+      Pasar todo el problema de una sola vez a la IA no siempre es confiable. Trabajar paso a paso mejora la calidad del resultado.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-weight:700; font-size:.78rem; margin-bottom:4px;">Ejemplo — Crear una investigación completa:</p>
+        <ul style="padding-left:14px; font-size:.78rem; line-height:1.8;">
+          <li>① Buscar información</li>
+          <li>② Crear resumen</li>
+          <li>③ Generar conclusiones</li>
+          <li>④ Revisar ortografía</li>
+        </ul>
+      </div>
+    `
+  },
+  {
+    id: "card-3",
+    num: 3,
+    label: "Evaluar",
+    key: "evaluar_ia",
+    title: "⚖️ 3. Evaluar",
+    text: `
+      <p><strong>Objetivo:</strong> Revisar si la información y el problema están claros antes de usar la IA.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-weight:700; font-size:.78rem; margin-bottom:5px;">Preguntas clave:</p>
+        <ul style="padding-left:14px; font-size:.78rem; line-height:1.9;">
+          <li>¿La instrucción es clara?</li>
+          <li>¿Falta información?</li>
+          <li>¿La IA tiene suficiente contexto?</li>
+        </ul>
+      </div>
+      <p style="margin-top:8px; font-size:.78rem; color:#555;">Responder estas preguntas antes de generar evita errores y reprocesos innecesarios.</p>
+    `
+  },
+  {
+    id: "card-4",
+    num: 4,
+    label: "Generar\ncon IA",
+    key: "generar",
+    title: "✍️ 4. Generar",
+    text: `
+      <p><strong>Objetivo:</strong> Crear el prompt correctamente y generar contenido con IA.</p>
+      <p style="margin-top:7px"><strong>¿Por qué es importante?</strong><br>
+      La calidad del resultado depende directamente de la calidad del prompt.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-weight:700; font-size:.78rem; margin-bottom:4px;">Ejemplo de prompt:</p>
+        <p style="font-size:.78rem; color:#1a5276; font-style:italic;">"Genera una explicación sencilla sobre el ciclo del agua para estudiantes de primaria."</p>
+      </div>
+    `
+  },
+  {
+    id: "card-5",
+    num: 5,
+    label: "Evaluar\ny aprobar",
+    key: "evaluar_aprobar",
+    title: "✅ 5. Evaluar y Aprobar",
+    text: `
+      <p><strong>Objetivo:</strong> Verificar que el resultado sea correcto antes de usarlo.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-weight:700; font-size:.78rem; margin-bottom:5px;">Lista de validación:</p>
+        <ul style="padding-left:14px; font-size:.78rem; line-height:1.9;">
+          <li>¿La respuesta cumple lo solicitado?</li>
+          <li>¿La información es clara y comprensible?</li>
+          <li>¿Hay errores de contenido o redacción?</li>
+        </ul>
+      </div>
+      <p style="margin-top:8px; font-size:.78rem; color:#555;">Si cumple todos los puntos, aprueba y continúa al siguiente fragmento.</p>
+    `
+  },
+  {
+    id: "card-6",
+    num: 6,
+    label: "Evaluar\ne iterar",
+    key: "iterar",
+    title: "🔁 6. Evaluar e Iterar",
+    text: `
+      <p><strong>Objetivo:</strong> Mejorar el prompt y volver a generar si el resultado no es correcto.</p>
+      <p style="margin-top:7px"><strong>¿Por qué es importante?</strong><br>
+      La IA funciona mejor mediante mejoras continuas. Cada iteración acerca el resultado al objetivo.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-size:.78rem; color:#c0392b; margin-bottom:3px;"><strong>Prompt inicial:</strong> "Explica matemáticas."</p>
+        <p style="font-size:.78rem; color:#27ae60;"><strong>Prompt mejorado:</strong> "Explica las fracciones con ejemplos simples para niños de 10 años."</p>
+      </div>
+    `
+  },
+  {
+    id: "card-7",
+    num: 7,
+    label: "Aprobar\nresultado",
+    key: "aprobar",
+    title: "🏁 7. Aprobar Resultado",
+    text: `
+      <p><strong>Objetivo:</strong> Aceptar el resultado final para darle utilidad.</p>
+      <div style="margin-top:8px; background:rgba(255,255,255,.5); border-radius:8px; padding:8px 10px;">
+        <p style="font-weight:700; font-size:.78rem; margin-bottom:5px;">Antes de usarlo, verifica:</p>
+        <ul style="padding-left:14px; font-size:.78rem; line-height:1.9;">
+          <li>✔ Revisar ortografía y redacción</li>
+          <li>✔ Confirmar que los datos son correctos</li>
+          <li>✔ Validar las fuentes si aplica</li>
+          <li>✔ Asegurarte de comprender el contenido</li>
+        </ul>
+      </div>
+      <p style="margin-top:8px; font-size:.78rem; color:#555;">La IA potencia tus capacidades, pero <strong>tú eres el responsable final</strong> del resultado.</p>
+    `
+  },
+];
+
+// ── BUILD SIDEBAR ──────────────────────────────────────────────────────
+const sidebar = document.getElementById('sidebar');
+// Store card data by id for lookup
+const cardDataMap = {};
+// Shuffle array (Fisher-Yates)
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+shuffle(blueCards).forEach(card => {
+  cardDataMap[card.id] = card;
+  const el = document.createElement('div');
+  el.className = 'blue-card';
+  el.id = card.id;
+  el.setAttribute('draggable', 'true');
+  el.setAttribute('data-card-id', card.id);
+  el.setAttribute('data-label', card.label);
+  el.setAttribute('data-num', card.num);
+  el.innerHTML = `
+    <span class="blue-num">${card.num}</span>
+    <span class="card-label">${card.label.replace('\n', '<br>')}</span>
+  `;
+  // Click: show blue card doc in panel
+  el.addEventListener('click', () => {
+    if (el.classList.contains('placed')) return;
+    showBlueDoc(card.id);
+  });
+  sidebar.appendChild(el);
+});
+
+// ── DOC PANEL ──────────────────────────────────────────────────────────
+let activeNode = null;
+let activeBlueCard = null;
+
+function updateDocPanel(title, text) {
+  const content = document.getElementById('doc-content');
+  content.classList.add('updating');
+  setTimeout(() => {
+    content.innerHTML = `<div class="doc-node-title">${title}</div>${text}`;
+    content.classList.remove('updating');
+  }, 200);
+}
+
+function showDoc(key) {
+  const data = nodeData[key];
+  if (!data) return;
+  updateDocPanel(data.title, data.text);
+  // highlight active green node
+  if (activeNode) activeNode.classList.remove('active');
+  const node = document.querySelector(`[data-key="${key}"]`);
+  if (node) { node.classList.add('active'); activeNode = node; }
+  // deactivate blue card highlight
+  if (activeBlueCard) { activeBlueCard.classList.remove('blue-active'); activeBlueCard = null; }
+}
+
+function showBlueDoc(cardId) {
+  const card = cardDataMap[cardId];
+  if (!card) return;
+  updateDocPanel(card.title, card.text);
+  // deactivate green node
+  if (activeNode) { activeNode.classList.remove('active'); activeNode = null; }
+  // highlight active blue card
+  if (activeBlueCard) activeBlueCard.classList.remove('blue-active');
+  const el = document.getElementById(cardId);
+  if (el) { el.classList.add('blue-active'); activeBlueCard = el; }
+}
+
+// ── DRAG & DROP ────────────────────────────────────────────────────────
+const ghost = document.getElementById('drag-ghost');
+let dragCardId = null;
+let dragLabel = null;
+let dragEl = null;
+
+// Touch & mouse drag state
+let isDragging = false;
+let touchOffsetX = 0, touchOffsetY = 0;
+
+// ---- Desktop drag events ----
+document.querySelectorAll('.blue-card').forEach(card => {
+  card.addEventListener('dragstart', (e) => {
+    dragCardId = card.getAttribute('data-card-id');
+    dragLabel  = card.getAttribute('data-label');
+    dragEl     = card;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragCardId);
+    // custom ghost
+    const g = document.createElement('div');
+    g.style.opacity = '0';
+    g.style.position = 'absolute';
+    g.style.left = '-9999px';
+    document.body.appendChild(g);
+    e.dataTransfer.setDragImage(g, 0, 0);
+    setTimeout(() => document.body.removeChild(g), 0);
+  });
+  card.addEventListener('dragend', () => {
+    card.classList.remove('dragging');
+    ghost.style.display = 'none';
+  });
+});
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  ghost.style.display = 'flex';
+  ghost.style.left = (e.clientX - 36) + 'px';
+  ghost.style.top  = (e.clientY - 32) + 'px';
+  ghost.innerHTML = `<span style="font-size:.65rem;font-weight:700;color:#1a4a7a;text-align:center;">${(dragLabel||'').replace('\n','<br>')}</span>`;
+});
+
+document.querySelectorAll('.green-node').forEach(node => {
+  node.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    node.classList.add('drop-target');
+  });
+  node.addEventListener('dragleave', () => {
+    node.classList.remove('drop-target');
+  });
+  node.addEventListener('drop', (e) => {
+    e.preventDefault();
+    node.classList.remove('drop-target');
+    handleDrop(node, dragCardId);
+    ghost.style.display = 'none';
+  });
+});
+
+// ---- Touch drag events ----
+document.querySelectorAll('.blue-card').forEach(card => {
+  card.addEventListener('touchstart', (e) => {
+    if (card.classList.contains('placed')) return;
+    isDragging = true;
+    dragCardId = card.getAttribute('data-card-id');
+    dragLabel  = card.getAttribute('data-label');
+    dragEl     = card;
+    const touch = e.touches[0];
+    const rect = card.getBoundingClientRect();
+    touchOffsetX = touch.clientX - rect.left;
+    touchOffsetY = touch.clientY - rect.top;
+    card.classList.add('dragging');
+    ghost.style.display = 'flex';
+    ghost.innerHTML = `<span style="font-size:.65rem;font-weight:700;color:#1a4a7a;text-align:center;">${(dragLabel||'').replace('\n','<br>')}</span>`;
+    moveTouchGhost(touch);
+  }, { passive: true });
+});
+
+document.addEventListener('touchmove', (e) => {
+  if (!isDragging) return;
+  const touch = e.touches[0];
+  moveTouchGhost(touch);
+  // Highlight drop targets
+  clearDropTargets();
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const node = el && el.closest('.green-node');
+  if (node) node.classList.add('drop-target');
+}, { passive: true });
+
+document.addEventListener('touchend', (e) => {
+  if (!isDragging) return;
+  isDragging = false;
+  ghost.style.display = 'none';
+  const touch = e.changedTouches[0];
+  const el = document.elementFromPoint(touch.clientX, touch.clientY);
+  const node = el && el.closest('.green-node');
+  clearDropTargets();
+  if (dragEl) dragEl.classList.remove('dragging');
+
+  if (node) {
+    handleDrop(node, dragCardId);
+  }
+});
+
+function moveTouchGhost(touch) {
+  ghost.style.left = (touch.clientX - 36) + 'px';
+  ghost.style.top  = (touch.clientY - 32) + 'px';
+}
+function clearDropTargets() {
+  document.querySelectorAll('.green-node.drop-target').forEach(n => n.classList.remove('drop-target'));
+}
+
+// ── HEARTS & SCORE ─────────────────────────────────────────────────────
+let score = 100;
+
+function breakNextHeart() {
+  const hearts = document.querySelectorAll('#hearts .heart:not(.broken)');
+  if (hearts.length === 0) return; // all already broken
+  // break the last full heart (rightmost)
+  hearts[hearts.length - 1].classList.add('broken');
+  hearts[hearts.length - 1].textContent = '💔';
+  // update score
+  score = Math.max(0, score - 20);
+  document.getElementById('score').textContent = score;
+  // small bounce animation on score
+  const scoreEl = document.getElementById('score');
+  scoreEl.style.color = '#c0392b';
+  scoreEl.style.transform = 'scale(1.3)';
+  setTimeout(() => {
+    scoreEl.style.color = '';
+    scoreEl.style.transform = '';
+  }, 400);
+}
+
+// ── DROP VALIDATION ────────────────────────────────────────────────────
+function handleDrop(node, cardId) {
+  const nodeNum  = parseInt(node.id.split('-')[1]);          // green node number
+  const cardEl   = document.getElementById(cardId);
+  const cardNum  = cardEl ? parseInt(cardEl.getAttribute('data-num')) : null;
+  const slotId   = 'slot-' + nodeNum;
+  const slot     = document.getElementById(slotId);
+
+  if (!slot) return;
+
+  // Already filled
+  if (slot.classList.contains('filled')) {
+    showToast('⚠️ Este espacio ya tiene una tarjeta', '#e67e22');
+    return;
+  }
+
+  if (cardNum === nodeNum) {
+    // ✅ CORRECT
+    slot.classList.add('filled');
+    slot.textContent = (dragLabel || '').replace('\n', ' ');
+    if (cardEl) cardEl.classList.add('placed');
+    node.classList.add('correct-flash');
+    setTimeout(() => node.classList.remove('correct-flash'), 600);
+    showToast('✅ ¡Correcto! Etapa ' + nodeNum + ' en su lugar', '#27ae60');
+  } else {
+    // ❌ WRONG — shake and return, break a heart
+    if (cardEl) {
+      cardEl.classList.remove('dragging');
+      cardEl.classList.add('wrong-shake');
+      setTimeout(() => cardEl.classList.remove('wrong-shake'), 500);
+    }
+    breakNextHeart();
+    showToast('❌ Incorrecto — esa tarjeta no corresponde aquí', '#c0392b');
+  }
+}
+
+// ── TOAST ──────────────────────────────────────────────────────────────
+function showToast(msg, color = '#2e7d32') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── INIT: contenido por defecto basado en el documento ────────────────
+const defaultTitle = "🌐 Uso Ético de la Inteligencia Artificial";
+const defaultText = `
+  <p style="font-size:.8rem; line-height:1.65; margin-bottom:10px;">
+    La Inteligencia Artificial es una herramienta poderosa que permite resolver problemas, generar contenido, automatizar tareas y mejorar el aprendizaje. Su uso debe ser <strong>responsable, ético y crítico</strong>.
+  </p>
+
+  <p style="font-weight:700; font-size:.82rem; color:#5a4200; margin-bottom:6px; border-bottom:1px solid #d4b800; padding-bottom:3px;">
+    📋 Principios Éticos
+  </p>
+  <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:12px;">
+    <div style="background:rgba(255,255,255,.55); border-radius:7px; padding:5px 9px; font-size:.77rem;">
+      <strong>Responsabilidad</strong> — Tú eres responsable del contenido generado por IA.
+    </div>
+    <div style="background:rgba(255,255,255,.55); border-radius:7px; padding:5px 9px; font-size:.77rem;">
+      <strong>Honestidad</strong> — No presentes trabajos de IA como completamente propios.
+    </div>
+    <div style="background:rgba(255,255,255,.55); border-radius:7px; padding:5px 9px; font-size:.77rem;">
+      <strong>Verificación</strong> — Siempre revisa la información antes de usarla.
+    </div>
+    <div style="background:rgba(255,255,255,.55); border-radius:7px; padding:5px 9px; font-size:.77rem;">
+      <strong>Privacidad</strong> — No compartas datos personales o sensibles con la IA.
+    </div>
+    <div style="background:rgba(255,255,255,.55); border-radius:7px; padding:5px 9px; font-size:.77rem;">
+      <strong>Pensamiento crítico</strong> — La IA ayuda, pero no reemplaza el razonamiento humano.
+    </div>
+  </div>
+
+  <p style="font-weight:700; font-size:.82rem; color:#5a4200; margin-bottom:6px; border-bottom:1px solid #d4b800; padding-bottom:3px;">
+    ✅ Buenas Prácticas
+  </p>
+  <ul style="padding-left:15px; font-size:.77rem; line-height:1.85; margin-bottom:10px;">
+    <li>Verificar siempre la información generada.</li>
+    <li>Usar la IA como apoyo, no como reemplazo.</li>
+    <li>Hacer preguntas claras y específicas.</li>
+    <li>Trabajar paso a paso, fragmentando el problema.</li>
+    <li>Iterar hasta obtener mejores resultados.</li>
+  </ul>
+
+  <p style="font-size:.73rem; color:#888; text-align:center; margin-top:4px;">
+    👆 Haz clic en una tarjeta azul para explorar cada etapa del flujo.
+  </p>
+`;
+updateDocPanel(defaultTitle, defaultText);
+
+</script>
+</body>
+</html>
